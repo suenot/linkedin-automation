@@ -1,8 +1,9 @@
 import pytest
 
+from inbox_automation import InboxError
+
 from fake import ANN, ME, Context, Page, raw_conversation, raw_message
 from linkedin_automation.client import LinkedIn, replaced, signed_out
-from linkedin_automation.errors import PublishError
 from linkedin_automation.parse import conversation, created, message
 
 
@@ -37,7 +38,7 @@ async def test_messages_page_back_without_gaps_or_repeats(page):
 async def test_refusals_are_named(page, status, code):
     client = await LinkedIn(Context(page), timeout=2).open()
     page.status = status
-    with pytest.raises(PublishError) as failure:
+    with pytest.raises(InboxError) as failure:
         await client.conversations()
     assert failure.value.code == code
 
@@ -45,7 +46,7 @@ async def test_refusals_are_named(page, status, code):
 @pytest.mark.parametrize("value", ["", "../feed", "2-a/b/c/d/e", "2-abc),x:(1"])
 async def test_a_conversation_id_cannot_change_the_request(page, value):
     client = await LinkedIn(Context(page), timeout=2).open()
-    with pytest.raises(PublishError) as failure:
+    with pytest.raises(InboxError) as failure:
         await client.messages(value)
     assert failure.value.code == "INVALID_CONVERSATION"
 
@@ -57,7 +58,7 @@ def test_signed_out_pages():
 
 
 def test_a_changed_request_is_not_guessed():
-    with pytest.raises(PublishError) as failure:
+    with pytest.raises(InboxError) as failure:
         replaced("https://x/?variables=(other:1)", deliveredAt=5)
     assert failure.value.code == "PAGE_CHANGED"
 

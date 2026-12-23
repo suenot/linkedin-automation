@@ -8,10 +8,11 @@ import os
 
 import pytest
 
+from inbox_automation import InboxError
+from inbox_automation.browser import browser_session
+
 from fake import ME, Page, raw_message
-from linkedin_automation.browser import browser_session
 from linkedin_automation.client import LinkedIn
-from linkedin_automation.errors import PublishError
 
 pytestmark = pytest.mark.skipif(not os.environ.get("LINKEDIN_AUTOMATION_BROWSER_TESTS"), reason="needs the browser")
 OWNER = f"urn%3Ali%3Afsd_profile%3A{ME}"
@@ -53,7 +54,7 @@ async def test_read_and_send_in_the_real_browser(tmp_path):
         sent = await client.send("2-conversation==", text, lambda: boundary.append(len(posted)))
         assert sent["id"] == "2000.2-m2" and boundary == [0] and len(posted) == 1
         assert posted[0].split() == text.split()
-        with pytest.raises(PublishError) as failure:
+        with pytest.raises(InboxError) as failure:
             await _draft(client)
         assert failure.value.code == "DRAFT_PRESENT"
 
