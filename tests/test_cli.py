@@ -1,22 +1,19 @@
 import json
 
-from linkedin_automation.cli import main
+from linkedin_automation.network import NETWORK, main
 
 
-def call(capsys, tmp_path, *words):
-    code = main(["--state-dir", str(tmp_path / "state"), *words])
-    out = capsys.readouterr().out
-    assert out.count("\n") == 1
-    return code, json.loads(out)
+def test_the_command_is_linkedins(capsys, tmp_path):
+    assert main(["--state-dir", str(tmp_path / "state"), "accounts"]) == 0
+    assert json.loads(capsys.readouterr().out) == {"platform": "linkedin", "schema": 1, "status": "ok", "error": None, "accounts": []}
+    assert main(["--version"]) == 0
+    assert json.loads(capsys.readouterr().out)["version"] == NETWORK.version != "0"
+    # The Chrome profile is a name inside Chrome's own folder, never a path.
+    assert main(["--state-dir", str(tmp_path / "state"), "login", "--account", "main", "--chrome-profile", "../x"]) == 2
+    assert json.loads(capsys.readouterr().out)["error"]["code"] == "INVALID_ARGUMENTS"
 
 
-def test_one_json_line_and_exit_codes(capsys, tmp_path, monkeypatch):
-    monkeypatch.delenv("LINKEDIN_AUTOMATION_TOKEN", raising=False)
-    assert call(capsys, tmp_path, "accounts") == (0, {"platform": "linkedin", "schema": 1, "status": "ok", "error": None, "accounts": []})
-    assert call(capsys, tmp_path, "--version")[1]["version"]
-    assert "conversations" in call(capsys, tmp_path, "--help")[1]["help"]
-    for words, error in ((["nothing"], "INVALID_ARGUMENTS"), ([], "INVALID_ARGUMENTS"), (["conversations", "--account", "main"], "UNKNOWN_ACCOUNT"),
-                         (["status", "--account", "main", "--request-id", "r"], "REQUEST_NOT_FOUND"), (["conversations", "--account", "../x"], "INVALID_ACCOUNT"),
-                         (["serve"], "TOKEN_REQUIRED")):
-        code, payload = call(capsys, tmp_path, *words)
-        assert (code, payload["error"]["code"]) == (2, error)
+def test_settings_keep_their_names(monkeypatch, tmp_path):
+    monkeypatch.setenv("LINKEDIN_AUTOMATION_STATE_DIR", str(tmp_path))
+    monkeypatch.setenv("LINKEDIN_AUTOMATION_DAILY_SENDS", "7")
+    assert (NETWORK.state_root(), NETWORK.daily_budget(), NETWORK.setting("TOKEN")) == (tmp_path, 7, "LINKEDIN_AUTOMATION_TOKEN")

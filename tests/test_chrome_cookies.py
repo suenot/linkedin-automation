@@ -5,8 +5,9 @@ import time
 import pytest
 from cryptography.hazmat.primitives.ciphers import Cipher, algorithms, modes
 
+from inbox_automation import InboxError
+
 from linkedin_automation.chrome_cookies import EPOCH_OFFSET, chrome_cookies
-from linkedin_automation.errors import PublishError
 
 KEY = b"0123456789abcdef"
 
@@ -59,19 +60,19 @@ def test_older_database_has_no_host_digest(tmp_path):
 ])
 def test_foreign_encryption_is_refused_without_the_value(tmp_path, bad):
     database(tmp_path, [bad()])
-    with pytest.raises(PublishError) as failure:
+    with pytest.raises(InboxError) as failure:
         chrome_cookies(tmp_path, lambda: KEY)
     assert failure.value.code == "CHROME_DECRYPT_FAILED" and "dummy" not in failure.value.message
 
 
 def test_signed_out_profile_never_asks_the_keychain(tmp_path):
     database(tmp_path, [row("bcookie")])
-    with pytest.raises(PublishError) as failure:
+    with pytest.raises(InboxError) as failure:
         chrome_cookies(tmp_path, lambda: pytest.fail("asked for the key"))
     assert failure.value.code == "CHROME_SESSION_MISSING"
 
 
 def test_missing_profile(tmp_path):
-    with pytest.raises(PublishError) as failure:
+    with pytest.raises(InboxError) as failure:
         chrome_cookies(tmp_path, lambda: KEY)
     assert failure.value.code == "CHROME_PROFILE_UNREADABLE"

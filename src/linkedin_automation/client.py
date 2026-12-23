@@ -11,8 +11,10 @@ import re
 import time
 from urllib.parse import quote, unquote, urlparse
 
-from .browser import one
-from .errors import PublishError
+from inbox_automation import Client, InboxError, before_time, page_size
+from inbox_automation.browser import one
+from inbox_automation.client import PAGE
+
 from .parse import conversation, created, elements, message, participant
 
 ORIGIN = "https://www.linkedin.com"
@@ -22,7 +24,6 @@ SIGNED_OUT = re.compile(r"^/(login|uas/|authwall|signup|m/login|checkpoint/(lg|r
 CHALLENGE = re.compile(r"^/checkpoint/")
 CONVERSATION_ID = re.compile(r"[A-Za-z0-9_=-]{8,200}")
 REPEATED_HEADERS = {"accept", "csrf-token", "x-li-lang", "x-li-page-instance", "x-li-track", "x-restli-protocol-version"}
-PAGE = 20
 FETCH = """async ([url, headers]) => {
   const answer = await fetch(url, {headers, credentials: 'include'});
   return [answer.status, answer.ok ? await answer.text() : ''];
@@ -37,35 +38,19 @@ SCROLL = """() => {
 READ_MARKS = re.compile(r"/voyager/api/voyagerMessagingDash(MessengerConversations\?ids=|MessagingBadge)")
 
 
-def signed_out(url: str) -> PublishError | None:
+def signed_out(url: str) -> InboxError | None:
     path = urlparse(url).path or "/"
     if SIGNED_OUT.search(path):
-        return PublishError("SIGNED_OUT", "LinkedIn ended this session; run login again.")
+        return InboxError("SIGNED_OUT", "LinkedIn ended this session; run login again.")
     if CHALLENGE.search(path):
-        return PublishError("CHALLENGE", "LinkedIn asks for a verification; run login again and pass it in the window.")
+        return InboxError("CHALLENGE", "LinkedIn asks for a verification; run login again and pass it in the window.")
     return None
 
 
 def conversation_id(value: str) -> str:
     if not isinstance(value, str) or not CONVERSATION_ID.fullmatch(value):
-        raise PublishError("INVALID_CONVERSATION", "Take the conversation id from the conversations list.")
+        raise InboxError("INVALID_CONVERSATION", "Take the conversation id from the conversations list.")
     return value
-
-
-def page_size(limit) -> int:
-    if not isinstance(limit, int) or not 1 <= limit <= 100:
-        raise PublishError("INVALID_ARGUMENTS", "Limit must be 1-100.")
-    return limit
-
-
-def before_time(value: str | None) -> int:
-    """A message id starts with its time, so the oldest message on screen is the cursor of the next page."""
-    if not value:
-        return int(time.time() * 1000) + 60_000
-    stamp = value.split(".", 1)[0]
-    if not stamp.isdigit() or len(stamp) > 15:
-        raise PublishError("INVALID_ARGUMENTS", "before must be a message id.")
-    return int(stamp)
 
 
 def replaced(url: str, **values) -> str:
@@ -73,11 +58,11 @@ def replaced(url: str, **values) -> str:
     for name, value in values.items():
         url, count = re.subn(rf"(?<![A-Za-z]){name}:[^,()]+", lambda _: f"{name}:{value}", url)
         if count != 1:
-            raise PublishError("PAGE_CHANGED", "LinkedIn changed its message requests; update linkedin-automation.", 3)
+            raise InboxError("PAGE_CHANGED", "LinkedIn changed its message requests; update linkedin-automation.", 3)
     return url
 
 
-class LinkedIn:
+class LinkedIn(Client):
     def __init__(self, context, timeout=45):
         self.context, self.timeout = context, timeout
         self.page, self.me, self.handle, self.name = None, None, "", ""
@@ -142,7 +127,7 @@ class LinkedIn:
             if time.monotonic() > deadline:
                 if optional:
                     return False
-                raise PublishError("PAGE_CHANGED", "LinkedIn's messaging page did not load its conversations.", 3)
+                raise InboxError("PAGE_CHANGED", "LinkedIn's messaging page did not load its conversations.", 3)
             self._seen.clear()
             try:
                 await asyncio.wait_for(self._seen.wait(), 0.5)
@@ -167,13 +152,13 @@ class LinkedIn:
         url, headers = self.requests[kind]
         status, body = await self.page.evaluate(FETCH, [replaced(url, **values), headers])
         if status in {401, 403}:
-            raise PublishError("SIGNED_OUT", "LinkedIn ended this session; run login again.")
+            raise InboxError("SIGNED_OUT", "LinkedIn ended this session; run login again.")
         if status == 429:
-            raise PublishError("RATE_LIMITED", "LinkedIn asks to slow down; try again later.", 3)
+            raise InboxError("RATE_LIMITED", "LinkedIn asks to slow down; try again later.", 3)
         try:
             return json.loads(body)
         except ValueError:
-            raise PublishError("LINKEDIN_ERROR", f"LinkedIn answered with status {status}.", 3) from None
+            raise InboxError("LINKEDIN_ERROR", f"LinkedIn answered with status {status}.", 3) from None
 
     async def conversations(self, limit=PAGE) -> list[dict]:
         limit, found = page_size(limit), {}
@@ -212,11 +197,11 @@ class LinkedIn:
         try:
             await editor.first.wait_for(state="visible", timeout=self.timeout * 1000)
         except Exception:
-            raise signed_out(self.page.url) or PublishError("CANNOT_REPLY", "This conversation has no message field.", 3) from None
+            raise signed_out(self.page.url) or InboxError("CANNOT_REPLY", "This conversation has no message field.", 3) from None
         await one(editor, "the message field")
         self._same(conversation)
         if await self._typed(editor):
-            raise PublishError("DRAFT_PRESENT", "This conversation holds an unsent draft; send or delete it on LinkedIn first.", 3)
+            raise InboxError("DRAFT_PRESENT", "This conversation holds an unsent draft; send or delete it on LinkedIn first.", 3)
         try:
             await editor.click()
             for index, line in enumerate(text.split("\n")):
@@ -226,10 +211,10 @@ class LinkedIn:
                     await self.page.keyboard.insert_text(line)
             await self.page.wait_for_timeout(500)
             if await self._typed(editor) != " ".join(text.split()):
-                raise PublishError("TEXT_MISMATCH", "The message field does not hold the requested text.", 3)
+                raise InboxError("TEXT_MISMATCH", "The message field does not hold the requested text.", 3)
             button = await one(self.page.locator("button.msg-form__send-button"), "the Send button")
             if not await button.is_enabled():
-                raise PublishError("UI_CHANGED", "The Send button is not active.", 3)
+                raise InboxError("UI_CHANGED", "The Send button is not active.", 3)
             self._same(conversation)
         except BaseException:
             await self._clear(editor)
@@ -243,7 +228,7 @@ class LinkedIn:
             await button.click()
         response = await answer.value
         if response.status >= 400:
-            raise PublishError("SEND_REJECTED", f"LinkedIn answered the send with status {response.status}; look at the conversation.", 4)
+            raise InboxError("SEND_REJECTED", f"LinkedIn answered the send with status {response.status}; look at the conversation.", 4)
         try:
             sent = created(json.loads(await response.body()))
         except Exception:
@@ -253,7 +238,7 @@ class LinkedIn:
 
     def _same(self, conversation):
         if f"/thread/{conversation}/" not in unquote(self.page.url).split("?")[0].rstrip("/") + "/":
-            raise PublishError("CONVERSATION_NOT_FOUND", "LinkedIn opened another conversation.", 3)
+            raise InboxError("CONVERSATION_NOT_FOUND", "LinkedIn opened another conversation.", 3)
 
     async def _typed(self, editor) -> str:
         return " ".join((await editor.inner_text()).split())

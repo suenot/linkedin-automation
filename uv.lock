@@ -481,6 +481,16 @@ wheels = [
 ]
 
 [[package]]
+name = "inbox-automation"
+version = "0.1.0"
+source = { git = "https://github.com/suenot/inbox-automation?rev=v0.1.0#ff6478b7bea8376f9b664cc7939b0edf1fbab0e8" }
+dependencies = [
+    { name = "aiohttp" },
+    { name = "camoufox" },
+    { name = "playwright" },
+]
+
+[[package]]
 name = "indexed-zstd"
 version = "1.7.2"
 source = { registry = "https://pypi.org/simple" }
@@ -548,13 +558,11 @@ wheels = [
 
 [[package]]
 name = "linkedin-automation"
-version = "0.1.0"
+version = "0.2.0"
 source = { editable = "." }
 dependencies = [
-    { name = "aiohttp" },
-    { name = "camoufox" },
     { name = "cryptography" },
-    { name = "playwright" },
+    { name = "inbox-automation" },
 ]
 
 [package.dev-dependencies]
@@ -565,10 +573,8 @@ dev = [
 
 [package.metadata]
 requires-dist = [
-    { name = "aiohttp", specifier = ">=3.12,<4" },
-    { name = "camoufox", specifier = "==0.5.7" },
     { name = "cryptography", specifier = ">=44,<47" },
-    { name = "playwright", specifier = "==1.60.0" },
+    { name = "inbox-automation", git = "https://github.com/suenot/inbox-automation?rev=v0.1.0" },
 ]
 
 [package.metadata.requires-dev]

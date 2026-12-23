@@ -13,7 +13,7 @@ import subprocess
 import sys
 import time
 
-from .errors import PublishError
+from inbox_automation import InboxError
 
 CHROME_ROOT = Path("~/Library/Application Support/Google/Chrome")
 MAX_COOKIES = 4096
@@ -30,14 +30,14 @@ def _linkedin(host) -> bool:
 
 def safe_storage_key() -> bytes:
     if sys.platform != "darwin":
-        raise PublishError("CHROME_UNSUPPORTED", "Chrome import works on macOS only; use the visible login.")
+        raise InboxError("CHROME_UNSUPPORTED", "Chrome import works on macOS only; use the visible login.")
     try:
         done = subprocess.run(["/usr/bin/security", "find-generic-password", "-w", "-s", "Chrome Safe Storage", "-a", "Chrome"],
                               capture_output=True, timeout=120)
     except subprocess.TimeoutExpired:
-        raise PublishError("CHROME_KEYCHAIN_DENIED", "Nobody answered the Keychain prompt for Chrome Safe Storage.") from None
+        raise InboxError("CHROME_KEYCHAIN_DENIED", "Nobody answered the Keychain prompt for Chrome Safe Storage.") from None
     if done.returncode or not done.stdout.strip():
-        raise PublishError("CHROME_KEYCHAIN_DENIED", "The Keychain did not release Chrome Safe Storage; allow the prompt or use the visible login.")
+        raise InboxError("CHROME_KEYCHAIN_DENIED", "The Keychain did not release Chrome Safe Storage; allow the prompt or use the visible login.")
     return hashlib.pbkdf2_hmac("sha1", done.stdout.strip(), b"saltysalt", 1003, 16)
 
 
@@ -75,7 +75,7 @@ def _rows(path: Path):
         finally:
             if db is not None:
                 db.close()
-    raise PublishError("CHROME_PROFILE_BUSY", "Chrome is using its cookie database; try again.")
+    raise InboxError("CHROME_PROFILE_BUSY", "Chrome is using its cookie database; try again.")
 
 
 def chrome_cookies(profile: Path, key_source=safe_storage_key) -> list[dict]:
@@ -85,11 +85,11 @@ def chrome_cookies(profile: Path, key_source=safe_storage_key) -> list[dict]:
         profile = CHROME_ROOT.expanduser() / profile
     path = next((p for p in (profile / "Network" / "Cookies", profile / "Cookies") if p.is_file()), None)
     if path is None:
-        raise PublishError("CHROME_PROFILE_UNREADABLE", "This Chrome profile has no readable cookie database.")
+        raise InboxError("CHROME_PROFILE_UNREADABLE", "This Chrome profile has no readable cookie database.")
     try:
         version, rows = _rows(path.resolve())
     except (sqlite3.Error, OSError, TypeError, ValueError):
-        raise PublishError("CHROME_PROFILE_UNREADABLE", "Cannot read this Chrome profile's cookies.") from None
+        raise InboxError("CHROME_PROFILE_UNREADABLE", "Cannot read this Chrome profile's cookies.") from None
     now, live = time.time(), []
     for row in rows:
         expires = row[5] / 1_000_000 - EPOCH_OFFSET if row[5] else -1
@@ -97,14 +97,14 @@ def chrome_cookies(profile: Path, key_source=safe_storage_key) -> list[dict]:
         if _linkedin(row[0]) and not row[9] and (expires == -1 or expires > now):
             live.append((row, expires))
     if not any(row[1] == "li_at" for row, _ in live):
-        raise PublishError("CHROME_SESSION_MISSING", "This Chrome profile is not signed in to LinkedIn.")
+        raise InboxError("CHROME_SESSION_MISSING", "This Chrome profile is not signed in to LinkedIn.")
     key, result = key_source(), []
     for (host, name, value, encrypted, cookie_path, _, secure, http_only, same_site, _), expires in live:
         if encrypted:
             try:
                 value = decrypt(encrypted, key, host, version)
             except ValueError:
-                raise PublishError("CHROME_DECRYPT_FAILED", "Chrome's cookie encryption was not understood; use the visible login.") from None
+                raise InboxError("CHROME_DECRYPT_FAILED", "Chrome's cookie encryption was not understood; use the visible login.") from None
         cookie = {"name": name, "value": value, "path": cookie_path, "domain": host, "expires": expires,
                   "secure": bool(secure), "httpOnly": bool(http_only)}
         if same_site in SAME_SITE:

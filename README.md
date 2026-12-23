@@ -54,7 +54,7 @@ The service keeps one headless browser open per account and listens on 127.0.0.1
 
 | Request | Answer |
 |---|---|
-| `GET /health` | `{status, version}` |
+| `GET /health` | `{status, version, core}` |
 | `GET /accounts` | `{accounts: [{account, name, handle, status, error}]}`; status is `signing_in`, `starting`, `ready`, `signed_out` or `error` |
 | `POST /accounts` | Opens a sign-in window for a new account: `202 {account, status}` |
 | `POST /accounts/{account}/login` | Opens a sign-in window for an account that was signed out |
@@ -85,6 +85,8 @@ Reading was checked against LinkedIn itself. Sending was so far checked only in 
 Text messages in existing conversations. Attachments are listed by kind and name; they are not downloaded or sent. There are no connection requests, posts or profile search.
 
 ## Development
+
+The sign-in window, send journal, HTTP service and command line come from [inbox-automation](https://github.com/suenot/inbox-automation), the core shared with the packages of other networks. This repository holds what is LinkedIn's own: its page and its data.
 
 ```bash
 uv run pytest
