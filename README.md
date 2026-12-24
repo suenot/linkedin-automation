@@ -7,7 +7,7 @@ It drives LinkedIn's own web page in [Camoufox](https://github.com/daijro/camouf
 
 ## Install
 
-Needs Python 3.12 or 3.13 and [uv](https://docs.astral.sh/uv/).
+Needs Python 3.12 or 3.13 and [uv](https://docs.astral.sh/uv/). macOS or Linux; on Linux also `xvfb`.
 
 ```bash
 git clone https://github.com/suenot/linkedin-automation
@@ -38,7 +38,7 @@ uv run linkedin-automation logout --account main
 | 0 | Done |
 | 2 | Wrong input, or a sign-in is needed |
 | 3 | Failed before anything was sent |
-| 4 | The click on Send happened, but LinkedIn did not confirm it. Look at the conversation; the same request is never sent again |
+| 4 | The click on Send happened, but LinkedIn did not confirm it or the result could not be saved. Look at the conversation; the same request is never sent again |
 
 `messages --before MESSAGE_ID` reads the messages before that one.
 
