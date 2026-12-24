@@ -10,7 +10,7 @@ readme = "README.md"
 license = "MIT"
 requires-python = ">=3.12,<3.14"
 dependencies = [
-  "inbox-automation @ git+https://github.com/suenot/inbox-automation@v0.2.0",
+  "inbox-automation @ git+https://github.com/suenot/inbox-automation@v0.3.0",
   "cryptography>=44,<47",
 ]
 

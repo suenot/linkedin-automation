@@ -216,6 +216,7 @@ class LinkedIn(Client):
             button = await one(self.page.locator("button.msg-form__send-button"), "the Send button")
             if not await button.is_enabled():
                 raise InboxError("UI_CHANGED", "The Send button is not active.", 3)
+            known = {item["id"] for item in await self.messages(conversation)} if before_send else set()
             self._same(conversation)
         except BaseException:
             await self._clear(editor)
@@ -232,11 +233,11 @@ class LinkedIn(Client):
         if response.status >= 400:
             raise InboxError("SEND_REJECTED", f"LinkedIn answered the send with status {response.status}; look at the conversation.", 4)
         try:
-            sent = created(json.loads(await response.body()))
+            sent = created(json.loads(await asyncio.wait_for(response.body(), ANSWER_WITHIN)))
         except Exception:
             sent = None
         # Accepted, but in an unknown form: the conversation itself names the message.
-        return sent or await accepted_message(self, conversation, text, clicked)
+        return sent or await accepted_message(self, conversation, text, clicked, known)
 
     def _same(self, conversation):
         if f"/thread/{conversation}/" not in unquote(self.page.url).split("?")[0].rstrip("/") + "/":

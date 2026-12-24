@@ -27,8 +27,8 @@ Every command prints one line of JSON to stdout; diagnostics go to stderr.
 ```bash
 uv run linkedin-automation accounts
 uv run linkedin-automation conversations --account main --limit 20
-uv run linkedin-automation messages --account main --conversation 2-abc== --limit 20 [--before MESSAGE_ID]
-uv run linkedin-automation send --account main --conversation 2-abc== --request-id hello-1 --text "Hello" [--dry-run]
+uv run linkedin-automation messages --account main --conversation 2-abc== --limit 20
+uv run linkedin-automation send --account main --conversation 2-abc== --request-id hello-1 --text "Hello"
 uv run linkedin-automation status --account main --request-id hello-1
 uv run linkedin-automation logout --account main
 ```
@@ -40,14 +40,17 @@ uv run linkedin-automation logout --account main
 | 3 | Failed before anything was sent |
 | 4 | The click on Send happened, but LinkedIn did not confirm it. Look at the conversation; the same request is never sent again |
 
-A `--request-id` names one message. Once the message has left, repeating the command returns the first result and does not send twice; a request that failed before that (exit code 3) is tried again. `--dry-run` types the message, checks it, clears the field and does not click Send.
+`messages --before MESSAGE_ID` reads the messages before that one.
+
+A `--request-id` names one message. Once the message has left, repeating the command returns the first result and does not send twice; a request that failed before that (exit code 3) is tried again. `send --dry-run` types the message, checks it, clears the field and does not click Send.
 
 Reading does not mark conversations as read: the page's own "read" reports are answered locally.
 
 ## Local service
 
 ```bash
-LINKEDIN_AUTOMATION_TOKEN=<at least 24 characters> uv run linkedin-automation serve --port 8793
+export LINKEDIN_AUTOMATION_TOKEN="$(openssl rand -hex 24)"
+uv run linkedin-automation serve --port 8793
 ```
 
 The service keeps one headless browser open per account and listens on 127.0.0.1 only. Every request needs `Authorization: Bearer <token>`.
