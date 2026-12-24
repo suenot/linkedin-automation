@@ -13,7 +13,7 @@ from urllib.parse import quote, unquote, urlparse
 
 from inbox_automation import Client, InboxError, before_time, page_size
 from inbox_automation.browser import one
-from inbox_automation.client import PAGE
+from inbox_automation.client import PAGE, accepted_message
 
 from .parse import conversation, created, elements, message, participant
 
@@ -23,9 +23,10 @@ GRAPHQL = "/voyager/api/voyagerMessagingGraphQL/graphql"
 SIGNED_OUT = re.compile(r"^/(login|uas/|authwall|signup|m/login|checkpoint/(lg|rm)|$)")
 CHALLENGE = re.compile(r"^/checkpoint/")
 CONVERSATION_ID = re.compile(r"[A-Za-z0-9_=-]{8,200}")
+ANSWER_WITHIN = 20  # seconds for one whole answer
 REPEATED_HEADERS = {"accept", "csrf-token", "x-li-lang", "x-li-page-instance", "x-li-track", "x-restli-protocol-version"}
-FETCH = """async ([url, headers]) => {
-  const answer = await fetch(url, {headers, credentials: 'include'});
+FETCH = """async ([url, headers, limit]) => {
+  const answer = await fetch(url, {headers, credentials: 'include', signal: AbortSignal.timeout(limit)});
   return [answer.status, answer.ok ? await answer.text() : ''];
 }"""
 # What the page shows right now. LinkedIn keeps it current itself, so a change here means "ask again".
@@ -85,7 +86,7 @@ class LinkedIn(Client):
 
     async def _keep_unread(self, route):
         if route.request.method in {"GET", "HEAD", "OPTIONS"}:
-            await route.continue_()
+            await route.fallback()  # not continue_, which would step over whatever else watches this browser's requests
         else:
             await route.fulfill(status=200, content_type="application/json", body='{"results":{},"errors":{}}')
 
@@ -150,7 +151,7 @@ class LinkedIn(Client):
     async def _ask(self, kind, **values):
         await self._wait(lambda: kind in self.requests)
         url, headers = self.requests[kind]
-        status, body = await self.page.evaluate(FETCH, [replaced(url, **values), headers])
+        status, body = await self.page.evaluate(FETCH, [replaced(url, **values), headers, ANSWER_WITHIN * 1000])
         if status in {401, 403}:
             raise InboxError("SIGNED_OUT", "LinkedIn ended this session; run login again.")
         if status == 429:
@@ -224,6 +225,7 @@ class LinkedIn(Client):
             return None
         async with self.page.expect_response(lambda r: r.request.method == "POST" and "MessengerMessages?action=createMessage" in r.url,
                                              timeout=self.timeout * 1000) as answer:
+            clicked = int(time.time() * 1000)
             before_send()
             await button.click()
         response = await answer.value
@@ -233,8 +235,8 @@ class LinkedIn(Client):
             sent = created(json.loads(await response.body()))
         except Exception:
             sent = None
-        # Accepted, but in an unknown form: the id is missing, the message is not.
-        return sent or {"id": f"{int(time.time() * 1000)}.", "created_at": None}
+        # Accepted, but in an unknown form: the conversation itself names the message.
+        return sent or await accepted_message(self, conversation, text, clicked)
 
     def _same(self, conversation):
         if f"/thread/{conversation}/" not in unquote(self.page.url).split("?")[0].rstrip("/") + "/":
