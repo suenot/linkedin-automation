@@ -7,7 +7,7 @@ It drives LinkedIn's own web page in [Camoufox](https://github.com/daijro/camouf
 
 ## Install
 
-Needs Python 3.12 or 3.13 and [uv](https://docs.astral.sh/uv/).
+Needs Python 3.12 or 3.13 and [uv](https://docs.astral.sh/uv/). macOS or Linux; on Linux also `xvfb`.
 
 ```bash
 git clone https://github.com/suenot/linkedin-automation

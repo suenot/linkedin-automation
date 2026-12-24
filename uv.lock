@@ -482,8 +482,8 @@ wheels = [
 
 [[package]]
 name = "inbox-automation"
-version = "0.3.0"
-source = { git = "https://github.com/suenot/inbox-automation?rev=v0.3.0#e2219703a5c158462220b76b810012452f451bfb" }
+version = "0.3.3"
+source = { git = "https://github.com/suenot/inbox-automation?rev=v0.3.3#97c673ed4d3e2b32d7b3d26dd4874c2c4e8a2051" }
 dependencies = [
     { name = "aiohttp" },
     { name = "camoufox" },
@@ -558,7 +558,7 @@ wheels = [
 
 [[package]]
 name = "linkedin-automation"
-version = "0.2.1"
+version = "0.2.2"
 source = { editable = "." }
 dependencies = [
     { name = "cryptography" },
@@ -574,7 +574,7 @@ dev = [
 [package.metadata]
 requires-dist = [
     { name = "cryptography", specifier = ">=44,<47" },
-    { name = "inbox-automation", git = "https://github.com/suenot/inbox-automation?rev=v0.3.0" },
+    { name = "inbox-automation", git = "https://github.com/suenot/inbox-automation?rev=v0.3.3" },
 ]
 
 [package.metadata.requires-dev]
