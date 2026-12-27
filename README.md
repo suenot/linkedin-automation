@@ -85,6 +85,8 @@ The journal keeps a digest of each message, not its text.
 
 Reading was checked against LinkedIn itself. Sending was so far checked only in the real browser against an invented page.
 
+What was not checked live still needs people with real accounts: [testers wanted](https://github.com/suenot/linkedin-automation/issues/7).
+
 Text messages in existing conversations. Attachments are listed by kind and name; they are not downloaded or sent. There are no connection requests, posts or profile search.
 
 ## Development
